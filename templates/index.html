@@ -1,0 +1,882 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- =====================================================================
+     TAB 1: NEWS INTELLIGENCE
+     Left: Sources & Filters | Center: News Feed | Right: Comparison & Timeline
+     ===================================================================== -->
+<section id="tab-news" class="tab-view active">
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-0 fw-bold">News Intelligence</h1>
+      <p class="text-muted small mb-0">
+        Compare multi-source reporting, surface consensus facts, flag unverified claims, and trace event timelines.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-warning btn-sm fw-semibold" id="btnOpenMorningBrief" data-bs-toggle="modal" data-bs-target="#morningBriefModal">
+        <i class="bi bi-sunrise me-1"></i>Morning Brief
+      </button>
+      <button class="btn btn-outline-secondary btn-sm" id="btnOpenTopicsModal" data-bs-toggle="modal" data-bs-target="#topicsModal">
+        <i class="bi bi-tags me-1"></i>Manage Topics
+      </button>
+      <button class="btn btn-outline-primary btn-sm" id="btnOpenScrapeModal" data-bs-toggle="modal" data-bs-target="#scrapeUrlModal">
+        <i class="bi bi-link-45deg me-1"></i>Add Article URL
+      </button>
+      <button class="btn btn-primary btn-sm" id="btnCollectNews">
+        <i class="bi bi-arrow-clockwise me-1"></i>Collect Live RSS
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-3 news-grid">
+    <!-- LEFT COLUMN: Sources & Filters -->
+    <div class="col-xl-3 col-lg-4">
+      <div class="panel-card mb-3">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-funnel me-1"></i>Filters</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none" id="btnResetFilters">Reset</button>
+        </div>
+        <div class="panel-body">
+          <div class="mb-2">
+            <label class="form-label small fw-medium mb-1" for="filterSearch">Search Headlines &amp; Google News</label>
+            <div class="input-group input-group-sm">
+              <input type="text" class="form-control" id="filterSearch" placeholder="Search headlines or topics..." />
+              <button class="btn btn-primary" id="btnGoogleQuickPull" type="button" title="Search Google News and pull all available articles">
+                <i class="bi bi-google"></i>
+              </button>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-1">
+              <small class="text-muted" style="font-size: 0.7rem;">Press Enter or click <i class="bi bi-google"></i> to pull from Google</small>
+              <a href="#" id="googleNewsExternalLink" target="_blank" rel="noopener noreferrer" class="small text-decoration-none d-none" style="font-size: 0.72rem;">
+                Google News <i class="bi bi-box-arrow-up-right"></i>
+              </a>
+            </div>
+          </div>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label small fw-medium mb-0" for="filterTopic">Topic</label>
+              <button class="btn btn-link btn-xs p-0 text-decoration-none" type="button" data-bs-toggle="modal" data-bs-target="#topicsModal">+ Edit Topics</button>
+            </div>
+            <select class="form-select form-select-sm" id="filterTopic">
+              <option value="">All Topics</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium mb-1" for="filterSource">Publisher</label>
+            <select class="form-select form-select-sm" id="filterSource">
+              <option value="">All Active Publishers</option>
+            </select>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-medium mb-1" for="filterDateFrom">From</label>
+              <input type="date" class="form-control form-control-sm" id="filterDateFrom" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium mb-1" for="filterDateTo">To</label>
+              <input type="date" class="form-control form-control-sm" id="filterDateTo" />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium mb-1" for="filterSort">Sort By</label>
+            <select class="form-select form-select-sm" id="filterSort">
+              <option value="date_desc">Newest First</option>
+              <option value="date_asc">Oldest First</option>
+              <option value="source_asc">Publisher (A–Z)</option>
+              <option value="title_asc">Headline (A–Z)</option>
+            </select>
+          </div>
+          <div class="d-grid mt-2 pt-2 border-top">
+            <button class="btn btn-dark btn-sm" id="btnDeepSearch" type="button">
+              <i class="bi bi-google me-1"></i>Google Search &amp; Pull All Articles
+            </button>
+            <small class="text-muted mt-1" style="font-size: 0.72rem;">
+              Pulls up to 120+ articles from Google News &amp; GDELT across your search query &amp; date range.
+            </small>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-broadcast me-1"></i>Sources</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none" id="btnGoSettingsSources">Manage</button>
+        </div>
+        <div class="panel-body source-toggle-list" id="sidebarSourcesList">
+          <div class="text-muted small">Loading sources...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER COLUMN: News Feed Dashboard -->
+    <div class="col-xl-9 col-lg-8" id="newsFeedCol">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+          <span class="small fw-semibold text-uppercase text-muted tracking-wide">
+            Newest Headlines <span class="badge text-bg-secondary ms-1" id="articleCountBadge">0</span>
+          </span>
+          <span class="small text-muted ms-2 d-none" id="liveSyncStatus">
+            <span class="spinner-border spinner-border-sm me-1" style="width: 0.75rem; height: 0.75rem;"></span>Syncing live feeds...
+          </span>
+        </div>
+        <button class="btn btn-outline-primary btn-xs" id="btnToggleIntelPanel" type="button">
+          <i class="bi bi-layout-sidebar-inset-reverse me-1"></i>Show Consensus &amp; Timeline
+        </button>
+      </div>
+      <div id="newsFeedContainer" class="news-feed-list">
+        <div class="text-center py-5 text-muted">Loading newest headlines...</div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Collapsible Comparison Engine, Timeline & Q&A Checker -->
+    <div class="col-xl-4 col-lg-12 d-none" id="intelPanelCol">
+      <div class="panel-card intelligence-panel">
+        <div class="panel-header p-2 pb-0 border-bottom-0 d-flex justify-content-between align-items-center">
+          <ul class="nav nav-tabs card-header-tabs" id="intelTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active small fw-semibold px-2" id="btnShowComparison" data-bs-toggle="tab" data-bs-target="#paneComparison" type="button" role="tab">
+                <i class="bi bi-columns-gap me-1"></i>Consensus
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link small fw-semibold px-2" id="btnShowTimeline" data-bs-toggle="tab" data-bs-target="#paneTimeline" type="button" role="tab">
+                <i class="bi bi-clock-history me-1"></i>Timeline
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link small fw-semibold px-2" id="btnShowAsk" data-bs-toggle="tab" data-bs-target="#paneAsk" type="button" role="tab">
+                <i class="bi bi-patch-question me-1"></i>Ask &amp; Origins
+              </button>
+            </li>
+          </ul>
+          <button class="btn btn-sm btn-link text-muted p-1 text-decoration-none" id="btnCollapseIntelClose" type="button" title="Collapse Consensus &amp; Timeline Panel">
+            <i class="bi bi-chevron-bar-right fs-6"></i>
+          </button>
+        </div>
+
+        <div class="tab-content panel-body">
+          <!-- Multi-Source Comparison Engine Pane -->
+          <div class="tab-pane fade show active" id="paneComparison" role="tabpanel">
+            <div class="input-group input-group-sm mb-3">
+              <input type="text" class="form-control" id="compareTopicInput" placeholder="Compare topic or keyword..." />
+              <button class="btn btn-outline-primary" id="btnRunCompareQuery" type="button">Compare</button>
+            </div>
+            <div id="comparisonResults">
+              <div class="empty-intel-state text-center py-4 text-muted">
+                <i class="bi bi-diagram-3 fs-2 d-block mb-2"></i>
+                <p class="small mb-0">
+                  Select <strong>Compare Sources</strong> on any article card to inspect
+                  <em>Consensus Across Sources</em>, <em>Reporting Differences</em>, and
+                  <em>Claims Requiring Additional Verification</em>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Event Timeline Preview Pane -->
+          <div class="tab-pane fade" id="paneTimeline" role="tabpanel">
+            <div class="timeline-controls d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+              <div class="btn-group btn-group-sm" role="group" aria-label="Timeline Zoom">
+                <button type="button" class="btn btn-outline-secondary timeline-zoom-btn" data-zoom="compact" title="Zoom Out">
+                  <i class="bi bi-zoom-out"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary active timeline-zoom-btn" data-zoom="normal" title="Standard Zoom">
+                  100%
+                </button>
+                <button type="button" class="btn btn-outline-secondary timeline-zoom-btn" data-zoom="detailed" title="Zoom In">
+                  <i class="bi bi-zoom-in"></i>
+                </button>
+              </div>
+
+              <div class="d-flex align-items-center gap-1">
+                <select class="form-select form-select-sm" id="timelineSourceFilter" style="max-width: 130px;">
+                  <option value="">All Sources</option>
+                </select>
+                <button class="btn btn-outline-secondary btn-sm" id="btnTimelineSort" title="Toggle Chronological Sort">
+                  <i class="bi bi-sort-down-alt"></i>
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" id="btnTimelineExpandAll" title="Expand/Collapse All">
+                  <i class="bi bi-arrows-expand"></i>
+                </button>
+              </div>
+            </div>
+
+            <div id="timelineResults" class="timeline-zoom-normal">
+              <div class="empty-intel-state text-center py-4 text-muted">
+                <i class="bi bi-calendar3-range fs-2 d-block mb-2"></i>
+                <p class="small mb-0">
+                  Click <strong>Show Timeline Leading to This Event</strong> on any article to generate an interactive chronological timeline.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Investigative Q&A Search Engine Pane ("Ask How It Started & Link Past Articles") -->
+          <div class="tab-pane fade" id="paneAsk" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center bg-light border rounded px-2 py-1 mb-2 d-none" id="qaAnchorBanner">
+              <div class="small text-truncate pe-2">
+                <i class="bi bi-pin-angle-fill text-primary me-1"></i>
+                <span class="text-muted">Context:</span>
+                <strong id="qaAnchorTitle">—</strong>
+              </div>
+              <button type="button" class="btn btn-link btn-xs p-0 text-decoration-none flex-shrink-0" id="btnClearQaAnchor">Clear</button>
+            </div>
+
+            <form id="qaSearchForm" class="mb-2">
+              <div class="input-group input-group-sm mb-1">
+                <input
+                  type="text"
+                  class="form-control"
+                  id="qaQuestionInput"
+                  placeholder="Ask e.g. 'How did this event start?'..."
+                  required
+                />
+                <button class="btn btn-primary" id="btnSubmitQa" type="submit">
+                  <i class="bi bi-search me-1"></i>Ask
+                </button>
+              </div>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="qaFetchHistoryToggle" />
+                  <label class="form-check-label text-muted" for="qaFetchHistoryToggle" style="font-size: 0.73rem;">
+                    Also pull deeper past archive (Google/GDELT)
+                  </label>
+                </div>
+              </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-1 mb-3">
+              <button type="button" class="btn btn-outline-secondary btn-xs qa-preset-btn" data-q="How did this event start and what led up to it?">
+                How did this start?
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-xs qa-preset-btn" data-q="Why did this happen and who are the main actors?">
+                Why &amp; main actors?
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-xs qa-preset-btn" data-q="What claims or numbers are disputed across reports?">
+                Disputed claims?
+              </button>
+            </div>
+
+            <div id="qaResults">
+              <div class="empty-intel-state text-center py-4 text-muted">
+                <i class="bi bi-compass fs-2 d-block mb-2"></i>
+                <p class="small mb-0">
+                  Ask how an event started, why it happened, or what preceded an article. Answers synthesize your archive and <strong>link directly to past articles</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     TAB 2: DEBATE ARGUMENT ANALYZER (Single Speaker + Full Debate AP/BP)
+     ===================================================================== -->
+<section id="tab-debate" class="tab-view">
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-0 fw-bold">Debate Argument Analyzer</h1>
+      <p class="text-muted small mb-0">
+        Coach-only diagnostics for a single speech or a full AP/BP debate round — never writes speeches or complete arguments.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Debate Analysis Mode">
+        <input type="radio" class="btn-check" name="debateAnalyzerMode" id="modeSingleSpeaker" value="single" checked />
+        <label class="btn btn-outline-primary fw-semibold" for="modeSingleSpeaker">
+          <i class="bi bi-person-fill me-1"></i>Analyze Yourself (1 Speaker)
+        </label>
+        <input type="radio" class="btn-check" name="debateAnalyzerMode" id="modeFullDebate" value="full" />
+        <label class="btn btn-outline-primary fw-semibold" for="modeFullDebate">
+          <i class="bi bi-people-fill me-1"></i>Full Debate (AP / BP)
+        </label>
+      </div>
+      <span class="coach-pill">
+        <i class="bi bi-shield-check me-1"></i>Coach-Only Mode
+      </span>
+    </div>
+  </div>
+
+  <!-- ================= MODE A: SINGLE SPEAKER ================= -->
+  <div id="debateModeSingle">
+
+  <!-- TOP: Motion Input -->
+  <div class="panel-card mb-3">
+    <div class="panel-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
+        <label class="form-label fw-semibold mb-0" for="debateMotionInput">
+          <i class="bi bi-megaphone me-1 text-primary"></i>Debate Motion
+        </label>
+        <div class="d-flex flex-wrap gap-1">
+          <button type="button" class="btn btn-outline-secondary btn-xs sample-motion-btn"
+            data-motion="THBT governments should ban private schools"
+            data-argument="Private schools create unfair educational outcomes because wealthy families can access better resources.">
+            Load Example: Private Schools
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-xs sample-motion-btn"
+            data-motion="THW mandate independent pre-deployment safety audits for frontier AI models"
+            data-argument="According to a 2026 OECD policy review, unverified frontier AI models pose systemic cyber and biosecurity risks to citizens and critical infrastructure. Requiring independent audits before release ensures developers identify vulnerabilities early, which reduces severe long-term harms compared to voluntary self-regulation.">
+            Load Example: AI Safety Audits
+          </button>
+        </div>
+      </div>
+      <input
+        type="text"
+        class="form-control mb-2"
+        id="debateMotionInput"
+        placeholder='e.g. "THBT governments should ban private schools"'
+      />
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="small fw-semibold text-muted">Your Side:</span>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Debate Stance Selector">
+            <input type="radio" class="btn-check" name="debateStance" id="stancePropose" value="propose" checked />
+            <label class="btn btn-outline-success" for="stancePropose">
+              <i class="bi bi-hand-thumbs-up me-1"></i>Propose (Proposition)
+            </label>
+            <input type="radio" class="btn-check" name="debateStance" id="stanceOppose" value="oppose" />
+            <label class="btn btn-outline-danger" for="stanceOppose">
+              <i class="bi bi-hand-thumbs-down me-1"></i>Oppose (Opposition)
+            </label>
+            <input type="radio" class="btn-check" name="debateStance" id="stanceAuto" value="auto" />
+            <label class="btn btn-outline-secondary" for="stanceAuto">Auto-Detect</label>
+          </div>
+        </div>
+        <small class="text-muted">Coach evaluates whether your reasoning proves your chosen side.</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- MIDDLE + RIGHT: Argument Input (Left) & Feedback Panel (Right) -->
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5">
+      <div class="panel-card h-100 d-flex flex-column">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-pencil-square me-1"></i>Your Argument</span>
+          <span class="small text-muted" id="argWordCount">0 words</span>
+        </div>
+        <div class="panel-body d-flex flex-column flex-grow-1">
+          <!-- Google AI Speech-to-Text Bar (Up to 8-Minute Debate Speeches: 7m + 1m buffer) -->
+          <div class="stt-bar mb-2 p-2 rounded border bg-light">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+              <div class="d-flex align-items-center gap-1 flex-wrap">
+                <button class="btn btn-danger btn-xs" id="btnStartSpeech" type="button">
+                  <i class="bi bi-mic-fill me-1"></i>Live Google STT (8 min max)
+                </button>
+                <button class="btn btn-outline-secondary btn-xs d-none" id="btnStopSpeech" type="button">
+                  <i class="bi bi-stop-fill me-1"></i>Stop
+                </button>
+                <label class="btn btn-outline-primary btn-xs mb-0" for="uploadSpeechMedia" title="Upload MP3, MP4, or WAV recording up to 8 minutes (audio extracted automatically)">
+                  <i class="bi bi-file-earmark-play me-1"></i>Upload MP3 / MP4 / WAV
+                </label>
+                <input type="file" id="uploadSpeechMedia" accept=".wav,.mp3,.mp4,.m4a,.webm,audio/*,video/mp4" class="d-none" />
+              </div>
+              <div class="d-flex align-items-center gap-2 small">
+                <span class="badge text-bg-dark font-monospace" id="speechTimerBadge">00:00 / 08:00</span>
+                <span class="text-muted" id="speechWpmBadge">0 WPM</span>
+              </div>
+            </div>
+            <div class="progress" style="height: 5px;">
+              <div class="progress-bar bg-danger" id="speechTimerBar" style="width: 0%"></div>
+            </div>
+            <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.7rem;">
+              <span>7:00 standard + 1:00 overrun buffer</span>
+              <span>Opposing POIs auto-detected</span>
+            </div>
+            <div class="small text-muted fst-italic mt-1 d-none" id="speechInterimPreview"></div>
+            <!-- YouTube Link Input (1 Speaker) -->
+            <div class="input-group input-group-sm mt-2">
+              <span class="input-group-text bg-white text-danger"><i class="bi bi-youtube"></i></span>
+              <input type="url" class="form-control" id="singleYoutubeUrl" placeholder="Or paste a YouTube speech URL (captions &amp; timestamps supported)..." />
+              <button class="btn btn-outline-danger" id="btnLoadSingleYoutube" type="button">Load YouTube</button>
+            </div>
+
+            <!-- Editable Speech Start/End Time Window (1 Speaker) -->
+            <div class="mt-2 pt-2 border-top d-none" id="singleTimeRangeWrap">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-1 flex-wrap small">
+                  <span class="fw-semibold text-muted">Speech Window:</span>
+                  <input type="text" class="form-control form-control-sm font-monospace" id="singleStartTime" value="00:00" style="width: 72px;" title="Start time (MM:SS)" />
+                  <span>–</span>
+                  <input type="text" class="form-control form-control-sm font-monospace" id="singleEndTime" value="07:00" style="width: 72px;" title="End time (MM:SS)" />
+                  <button class="btn btn-outline-primary btn-xs" id="btnResliceSingle" type="button">
+                    <i class="bi bi-scissors me-1"></i>Re-evaluate STT
+                  </button>
+                </div>
+                <div class="form-check form-check-inline mb-0 small">
+                  <input class="form-check-input" type="checkbox" id="singleRerunSttCheck" />
+                  <label class="form-check-label text-muted" for="singleRerunSttCheck" style="font-size: 0.72rem;">Re-run audio STT</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Vocal & Acoustic Delivery Summary (1 Speaker) -->
+            <div class="mt-2 pt-2 border-top d-none small" id="singleDeliveryBox"></div>
+
+            <!-- Single-Speaker Upload Progress Bar -->
+            <div class="mt-2 d-none" id="singleUploadProgressWrap">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-medium text-primary" id="singleUploadStatus">Uploading audio...</span>
+                <span class="fw-semibold" id="singleUploadPct">0%</span>
+              </div>
+              <div class="progress" style="height: 8px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="singleUploadBar" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <textarea
+            class="form-control flex-grow-1 mb-3"
+            id="debateArgumentInput"
+            rows="8"
+            placeholder="Write, dictate (up to 8 min via Google STT), or upload an MP3/MP4 speech here. Opposing Points of Information (POIs) are detected automatically..."
+          ></textarea>
+
+          <div class="alert alert-light border small py-2 px-3 mb-3">
+            <i class="bi bi-info-circle text-primary me-1"></i>
+            <strong>Coaching Policy:</strong> This tool provides diagnostic criticism and guiding questions only. It will not generate speeches, rebuttals, or rewritten arguments.
+          </div>
+
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary flex-grow-1" id="btnAnalyzeArgument" type="button">
+              <i class="bi bi-cpu me-1"></i>Analyze Argument
+            </button>
+            <button class="btn btn-outline-secondary" id="btnClearDebate" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Feedback Panel -->
+    <div class="col-lg-7">
+      <div class="panel-card h-100">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-clipboard2-pulse me-1"></i>Coaching Feedback Panel</span>
+          <span class="badge text-bg-light border text-dark" id="feedbackStanceBadge">Awaiting Analysis</span>
+        </div>
+        <div class="panel-body" id="debateFeedbackPanel">
+          <div class="empty-intel-state text-center py-5 text-muted">
+            <i class="bi bi-mortarboard fs-1 d-block mb-2"></i>
+            <p class="mb-1 fw-medium">Ready to coach your argument</p>
+            <p class="small mb-0">
+              Enter a motion and argument on the left, then click <strong>Analyze Argument</strong> to receive
+              structured feedback across Link to Motion, Claim Quality, Evidence, Logical Structure, and Impact.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM: Scoring Dashboard & Past Analyses -->
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="panel-card">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-bar-chart-line me-1"></i>Argument Strength Scoring Dashboard</span>
+          <span class="fw-bold text-primary" id="overallScoreDisplay">Overall: — / 10</span>
+        </div>
+        <div class="panel-body">
+          <div class="row align-items-center g-3">
+            <div class="col-md-7">
+              <div class="score-row mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Relevance Score</span>
+                  <span id="scoreValRelevance">— / 10</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div class="progress-bar bg-primary" id="scoreBarRelevance" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="score-row mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Logic Score</span>
+                  <span id="scoreValLogic">— / 10</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div class="progress-bar bg-info" id="scoreBarLogic" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="score-row mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Mechanisation Score</span>
+                  <span id="scoreValMechanisation">— / 10</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div class="progress-bar" id="scoreBarMechanisation" style="width: 0%; background-color: #7c3aed;"></div>
+                </div>
+              </div>
+              <div class="score-row mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Evidence Score</span>
+                  <span id="scoreValEvidence">— / 10</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div class="progress-bar bg-success" id="scoreBarEvidence" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="score-row">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Impact Score</span>
+                  <span id="scoreValImpact">— / 10</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div class="progress-bar bg-warning" id="scoreBarImpact" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-5 text-center">
+              <canvas id="scoreRadarCanvas" width="240" height="210"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="panel-card h-100">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-journal-text me-1"></i>Saved Analyses</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none" id="btnRefreshHistory">Refresh</button>
+        </div>
+        <div class="panel-body history-list" id="debateHistoryList">
+          <div class="text-muted small">Loading history...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div> <!-- End #debateModeSingle -->
+
+  <!-- ================= MODE B: FULL DEBATE ROUND (AP & BP) ================= -->
+  <div id="debateModeFull" class="d-none">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="small text-muted">
+        Upload a full AP or BP debate recording or transcript, select your team &amp; speaker role, and compare how you opposed every opposing team's arguments.
+      </div>
+      <button class="btn btn-outline-primary btn-sm" id="btnLoadSampleFullDebate" type="button">
+        <i class="bi bi-lightning-charge me-1"></i>Load Sample BP Round
+      </button>
+    </div>
+
+  <!-- Round Configuration -->
+  <div class="panel-card mb-3">
+    <div class="panel-header fw-semibold">
+      <i class="bi bi-diagram-2 me-1 text-primary"></i>1. Debate Format, Motion &amp; Your Speaker Role
+    </div>
+    <div class="panel-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold mb-1">Debate Format</label>
+          <div class="btn-group btn-group-sm w-100" role="group">
+            <input type="radio" class="btn-check" name="fullDebateFormat" id="fmtBP" value="BP" checked />
+            <label class="btn btn-outline-primary" for="fmtBP">BP (4 Teams)</label>
+            <input type="radio" class="btn-check" name="fullDebateFormat" id="fmtAP" value="AP" />
+            <label class="btn btn-outline-primary" for="fmtAP">AP (2 Teams)</label>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold mb-1" for="fullDebateTeam">Your Team</label>
+          <select class="form-select form-select-sm" id="fullDebateTeam"></select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold mb-1" for="fullDebateSpeaker">Your Speaker</label>
+          <select class="form-select form-select-sm" id="fullDebateSpeaker"></select>
+        </div>
+        <div class="col-md-3">
+          <div class="small text-muted">Selected Role:</div>
+          <div class="fw-bold small text-primary" id="selectedRoleSummary">—</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold mb-1" for="fullDebateMotion">Debate Motion</label>
+          <input type="text" class="form-control form-control-sm" id="fullDebateMotion" placeholder='e.g. "THBT governments should ban private schools"' />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Full Debate or Segment Transcript -->
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5">
+      <div class="panel-card h-100">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-cloud-upload me-1"></i>2. Upload Full Debate or Paste Transcript</span>
+        </div>
+        <div class="panel-body">
+          <div class="p-3 border rounded bg-light text-center mb-3">
+            <div class="fw-semibold small mb-1">Upload Full Round Recording (MP3 / MP4 / WAV)</div>
+            <p class="small text-muted mb-2">Supports full debates up to 65 minutes. Extracts audio, transcribes via Google STT, and segments speeches automatically.</p>
+            <label class="btn btn-primary btn-sm mb-0" for="uploadFullDebateMedia">
+              <i class="bi bi-file-earmark-play me-1"></i>Upload Full Debate MP3 / MP4 / WAV
+            </label>
+            <input type="file" id="uploadFullDebateMedia" accept=".wav,.mp3,.mp4,.m4a,.webm,audio/*,video/mp4" class="d-none" />
+
+            <!-- Full Debate YouTube Link Input -->
+            <div class="input-group input-group-sm mt-3">
+              <span class="input-group-text bg-white text-danger"><i class="bi bi-youtube"></i></span>
+              <input type="url" class="form-control" id="fullYoutubeUrl" placeholder="Or paste YouTube full debate URL (uses caption/description timestamps)..." />
+              <button class="btn btn-danger" id="btnLoadFullYoutube" type="button">Load YouTube</button>
+            </div>
+
+            <!-- Full-Debate Upload Progress Bar -->
+            <div class="mt-3 text-start d-none" id="fullUploadProgressWrap">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-medium text-primary" id="fullUploadStatus">Uploading full debate...</span>
+                <span class="fw-semibold" id="fullUploadPct">0%</span>
+              </div>
+              <div class="progress" style="height: 8px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="fullUploadBar" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <label class="form-label small fw-semibold mb-1" for="rawFullTranscript">Or Paste Full Debate Transcript (with speaker labels like "Prime Minister:", "Closing Government Speaker 2:")</label>
+          <textarea class="form-control form-control-sm mb-2" id="rawFullTranscript" rows="5" placeholder="Prime Minister: ...&#10;Leader of Opposition: ...&#10;Closing Government Speaker 2: ..."></textarea>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-dark btn-sm flex-grow-1" id="btnAutoSegmentTranscript" type="button">
+              <i class="bi bi-scissors me-1"></i>Auto-Segment Into Speeches
+            </button>
+            <button class="btn btn-primary btn-sm flex-grow-1" id="btnAnalyzeFullDebate" type="button">
+              <i class="bi bi-cpu me-1"></i>Analyze My Speech in Round
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Identified Speech Slots -->
+    <div class="col-lg-7">
+      <div class="panel-card h-100">
+        <div class="panel-header d-flex flex-wrap justify-content-between align-items-center gap-1">
+          <span class="fw-semibold"><i class="bi bi-list-check me-1"></i>3. Round Speeches (Edit Times to Re-evaluate STT)</span>
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-primary btn-xs d-none" id="btnResliceAllSlots" type="button">
+              <i class="bi bi-scissors me-1"></i>Re-evaluate All Times
+            </button>
+            <span class="small text-muted">Blue = Yours &bull; Red = Opposing</span>
+          </div>
+        </div>
+        <div class="panel-body" id="fullDebateSlotsContainer" style="max-height: 430px; overflow-y: auto;">
+          <div class="text-muted small">Loading speaking order...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Round Comparative Coaching Results -->
+  <div class="panel-card" id="fullDebateResultsCard">
+    <div class="panel-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold"><i class="bi bi-trophy me-1 text-primary"></i>4. Comparative Round Coaching &amp; Opposition Clash Analysis</span>
+      <span class="fw-bold text-primary" id="fullDebateOverallBadge">Awaiting Analysis</span>
+    </div>
+    <div class="panel-body" id="fullDebateResultsBody">
+      <div class="empty-intel-state text-center py-4 text-muted">
+        <i class="bi bi-people fs-1 d-block mb-2"></i>
+        <p class="small mb-0">
+          Select your debate format (AP or BP), team, and speaker above, load or upload the debate, then click
+          <strong>Analyze My Speech in Round</strong> to compare how you opposed every opposing team's arguments.
+        </p>
+      </div>
+    </div>
+  </div>
+  </div> <!-- End #debateModeFull -->
+</section>
+
+<!-- =====================================================================
+     TAB 3: SETTINGS & SOURCE MANAGEMENT
+     ===================================================================== -->
+<section id="tab-settings" class="tab-view">
+  <div class="page-header mb-3">
+    <h1 class="h4 mb-0 fw-bold">Settings &amp; Source Management</h1>
+    <p class="text-muted small mb-0">
+      Configure RSS news sources, import/export source lists, and manage your local SQLite database.
+    </p>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="panel-card mb-3">
+        <div class="panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="fw-semibold"><i class="bi bi-rss me-1"></i>Configured News Sources</span>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm" id="btnExportSources">
+              <i class="bi bi-download me-1"></i>Export JSON
+            </button>
+            <label class="btn btn-outline-secondary btn-sm mb-0" for="importSourcesFile">
+              <i class="bi bi-upload me-1"></i>Import JSON
+            </label>
+            <input type="file" id="importSourcesFile" accept=".json" class="d-none" />
+          </div>
+        </div>
+        <div class="panel-body">
+          <form id="addSourceForm" class="row g-2 mb-3">
+            <div class="col-md-4">
+              <input type="text" class="form-control form-control-sm" id="newSourceName" placeholder="Source Name (e.g. Economist)" required />
+            </div>
+            <div class="col-md-6">
+              <input type="url" class="form-control form-control-sm" id="newSourceUrl" placeholder="RSS Feed or Website URL (https://...)" required />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-primary btn-sm">Add Source</button>
+            </div>
+          </form>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Active</th>
+                  <th>Source Name</th>
+                  <th>Feed / URL</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody id="settingsSourcesTable">
+                <tr><td colspan="4" class="text-muted small">Loading sources...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="panel-card mb-3">
+        <div class="panel-header fw-semibold">
+          <i class="bi bi-database me-1"></i>Local SQLite Database
+        </div>
+        <div class="panel-body">
+          <ul class="list-group list-group-flush small mb-3" id="dbStatsList">
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <span>Loading stats...</span>
+            </li>
+          </ul>
+          <div class="d-grid gap-2">
+            <button class="btn btn-outline-primary btn-sm" id="btnReseedKeep">
+              <i class="bi bi-plus-circle me-1"></i>Restore Default Sample Data
+            </button>
+            <button class="btn btn-outline-danger btn-sm" id="btnResetDb">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Database to Clean Sample
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Modal: Morning Brief -->
+<div class="modal fade" id="morningBriefModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <div>
+          <h5 class="modal-title fs-6 fw-bold mb-0">
+            <i class="bi bi-sunrise-fill text-warning me-2"></i>Morning Intelligence Brief
+          </h5>
+          <small class="text-light opacity-75" id="morningBriefSubtitle">Synthesizing latest multi-source news...</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <select class="form-select form-select-sm" id="briefDaysSelect" style="width: auto;">
+              <option value="1">Last 24 Hours</option>
+              <option value="3">Last 3 Days</option>
+              <option value="7">Last 7 Days</option>
+              <option value="0">Latest Full Digest</option>
+            </select>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="briefActiveTopicsOnly" />
+              <label class="form-check-label small" for="briefActiveTopicsOnly">Desired Topics Only</label>
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm" id="btnCopyBrief" type="button">
+              <i class="bi bi-clipboard me-1"></i>Copy Brief
+            </button>
+            <button class="btn btn-primary btn-sm" id="btnRefreshBrief" type="button">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+        </div>
+        <div id="morningBriefBody">
+          <div class="text-center py-5 text-muted small">Loading Morning Brief...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Manage Desired Topics -->
+<div class="modal fade" id="topicsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-bold"><i class="bi bi-tags me-1 text-primary"></i>Manage Desired News Topics</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addTopicForm" class="row g-2 mb-3 pb-3 border-bottom">
+          <div class="col-md-4">
+            <input type="text" class="form-control form-control-sm" id="newTopicName" placeholder="Topic Name (e.g. Maritime Security)" required />
+          </div>
+          <div class="col-md-6">
+            <input type="text" class="form-control form-control-sm" id="newTopicKeywords" placeholder="Keywords (comma-separated: trade, tariffs, supply chain)" />
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary btn-sm">Add Topic</button>
+          </div>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Active</th>
+                <th>Topic Name</th>
+                <th>Keywords</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="topicsManagerTable">
+              <tr><td colspan="4" class="text-muted small">Loading topics...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Scrape Single Public Article URL -->
+<div class="modal fade" id="scrapeUrlModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-bold">Collect Article from Public URL</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="scrapeUrlForm">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="scrapeUrlInput">Article URL</label>
+            <input type="url" class="form-control form-control-sm" id="scrapeUrlInput" placeholder="https://www.bbc.com/news/..." required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium" for="scrapeSourceInput">Publisher Name (optional)</label>
+            <input type="text" class="form-control form-control-sm" id="scrapeSourceInput" placeholder="Auto-detected from domain if blank" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitScrape">Extract &amp; Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
